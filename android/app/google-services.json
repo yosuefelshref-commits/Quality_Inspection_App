@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948823760140",
+    "project_id": "quality-inspection-3ae45",
+    "storage_bucket": "quality-inspection-3ae45.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948823760140:android:69df021073435b8c95bd29",
+        "android_client_info": {
+          "package_name": "com.example.quality_inspection_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyLW88jiFvLm_lovJNpPKsSJgl8AJDooY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
