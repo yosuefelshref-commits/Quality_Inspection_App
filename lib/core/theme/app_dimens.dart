@@ -1,3 +1,5 @@
+/// Spacing and radius tokens from DESIGN.md. Kept separate from AppColors /
+/// AppTextStyles since these govern layout, not visual style.
 class AppDimens {
   AppDimens._();
 

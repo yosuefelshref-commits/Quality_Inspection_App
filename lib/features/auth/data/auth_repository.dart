@@ -12,44 +12,66 @@ class AuthRepository {
   Future<AppUser> signIn(
     String email,
     String password, {
-    UserRole role = UserRole.inspector,
+    required UserRole selectedRole,
   }) async {
     final credential = await _auth.signInWithEmailAndPassword(
       email: email,
       password: password,
     );
-    return _fetchOrCreateUserDoc(credential.user!.uid, email, role: role);
+
+    try {
+      return await _getAndValidateUserDoc(
+        credential.user!.uid,
+        email,
+        expectedRole: selectedRole,
+      );
+    } catch (e) {
+      // Sign out immediately if role validation fails
+      await _auth.signOut();
+      rethrow;
+    }
   }
 
   Future<AppUser?> currentAppUser() async {
     final user = _auth.currentUser;
     if (user == null) return null;
-    return _fetchOrCreateUserDoc(user.uid, user.email ?? '');
+    return _getAndValidateUserDoc(user.uid, user.email ?? '');
   }
 
-  Future<AppUser> _fetchOrCreateUserDoc(
+  Future<AppUser> _getAndValidateUserDoc(
     String uid,
     String email, {
-    UserRole? role,
+    UserRole? expectedRole,
   }) async {
     final existing = await _service.getDocument<AppUser>(
       path: FirestorePaths.users,
       id: uid,
       fromMap: AppUser.fromMap,
     );
+
     if (existing != null) {
-      if (role != null && existing.role != role) {
-        final updatedUser = AppUser(uid: uid, email: email, role: role);
-        await _service.setDocument(FirestorePaths.users, uid, updatedUser.toMap());
-        return updatedUser;
+      // STRICT ROLE VALIDATION:
+      // If a specific role was expected (e.g. from the segmented button toggle),
+      // make sure it matches their immutable role in Firestore.
+      if (expectedRole != null && existing.role != expectedRole) {
+        final expectedName = expectedRole == UserRole.manager
+            ? 'Manager'
+            : 'Employee';
+        final actualName = existing.role == UserRole.manager
+            ? 'Manager'
+            : 'Employee';
+        throw Exception(
+          'Access denied. This account is registered as $actualName, not $expectedName.',
+        );
       }
       return existing;
     }
 
+    // If it's a completely new account, create their document with the selected role.
     final newUser = AppUser(
       uid: uid,
       email: email,
-      role: role ?? UserRole.inspector,
+      role: expectedRole ?? UserRole.inspector,
     );
     await _service.setDocument(FirestorePaths.users, uid, newUser.toMap());
     return newUser;

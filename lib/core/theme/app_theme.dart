@@ -3,6 +3,8 @@ import 'app_colors.dart';
 import 'app_dimens.dart';
 import 'app_text_styles.dart';
 
+/// Builds ThemeData purely from AppColors / AppTextStyles / AppDimens —
+/// this file should rarely need edits; change the tokens instead.
 class AppTheme {
   AppTheme._();
 
@@ -49,6 +51,7 @@ class AppTheme {
         elevation: 0,
         titleTextStyle: AppTextStyles.headlineMd,
       ),
+      // Level 1 (Cards): white background, 1px solid border, no shadow.
       cardTheme: CardThemeData(
         color: AppColors.surfaceContainerLowest,
         elevation: 0,
@@ -58,6 +61,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.cardBorder),
         ),
       ),
+      // Primary buttons: Industrial Blue fill, white text, 48px height, 4px radius.
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.actionBlue,
@@ -74,6 +78,7 @@ class AppTheme {
           ),
         ),
       ),
+      // Secondary buttons: Navy Slate outline.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
@@ -84,6 +89,7 @@ class AppTheme {
           ),
         ),
       ),
+      // Inputs: large, 1px border, 4px radius, 2px Industrial Blue focus ring.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceContainerLowest,

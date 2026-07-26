@@ -6,9 +6,6 @@ import '../data/auth_repository.dart';
 
 enum AuthStatus { loading, signedOut, signedIn }
 
-/// Root-level session state. Created once in the app's MultiProvider, lives
-/// for the whole app lifetime — every screen that needs to know "who's
-/// signed in" or "are they a manager" reads this instead of re-fetching.
 class AuthProvider extends ChangeNotifier {
   final AuthRepository _repository = AuthRepository();
 
@@ -36,22 +33,33 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _currentUser = await _repository.currentAppUser();
-    _status = AuthStatus.signedIn;
+
+    try {
+      _currentUser = await _repository.currentAppUser();
+      _status = AuthStatus.signedIn;
+    } catch (e) {
+      // Handles silent auth state check failures
+      _currentUser = null;
+      _status = AuthStatus.signedOut;
+    }
     notifyListeners();
   }
 
   Future<bool> signIn(
     String email,
     String password, {
-    UserRole role = UserRole.inspector,
+    required UserRole role,
   }) async {
     _isSigningIn = true;
     _error = null;
     notifyListeners();
 
     try {
-      _currentUser = await _repository.signIn(email, password, role: role);
+      _currentUser = await _repository.signIn(
+        email,
+        password,
+        selectedRole: role,
+      );
       _status = AuthStatus.signedIn;
       _isSigningIn = false;
       notifyListeners();
@@ -79,7 +87,8 @@ class AuthProvider extends ChangeNotifier {
           return e.message ?? 'Sign-in failed.';
       }
     }
-    return e.toString();
+    // Clean up Exception string formatting if thrown from custom checks
+    return e.toString().replaceAll('Exception: ', '');
   }
 
   void clearError() => _error = null;
