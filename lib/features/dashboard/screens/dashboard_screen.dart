@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../providers/dashboard_provider.dart';
-import '../widgets/reject_rate_leaderboard.dart';
-import '../widgets/stat_card.dart';
-import 'trends_screen.dart';
+import '../widgets/card_container.dart';
+import '../widgets/line_performance_tile.dart';
+import '../widgets/metric_card.dart';
+import '../widgets/quality_index_banner.dart';
+import '../widgets/settings_bottom_sheet.dart';
+import '../widgets/timeframe_segmented_control.dart';
+import '../widgets/trend_line_graph.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -25,81 +31,271 @@ class _DashboardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<DashboardProvider>();
+    final isManager = context.watch<AuthProvider>().isManager;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Manager Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.show_chart),
-            tooltip: 'Trends',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TrendsScreen()),
+    if (!isManager) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(
+              Icons.arrow_back_ios_new,
+              color: AppColors.onSurface,
             ),
+            tooltip: 'Back to Scan',
+            onPressed: () => _handleBackToScan(context),
           ),
-        ],
-      ),
-      body: _Body(provider: provider),
-    );
-  }
-}
-
-class _Body extends StatelessWidget {
-  final DashboardProvider provider;
-  const _Body({required this.provider});
-
-  @override
-  Widget build(BuildContext context) {
-    if (provider.error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimens.paddingElement),
-          child: Text(
-            'Something went wrong: ${provider.error}',
-            style: AppTextStyles.bodyMd,
-            textAlign: TextAlign.center,
+          title: Text('ACCESS RESTRICTED', style: AppTextStyles.headlineMd),
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(AppDimens.marginPage),
+            child: Text('This area is for managers only.'),
           ),
         ),
       );
     }
-    if (provider.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.actionBlue));
-    }
 
-    final stats = provider.stats;
-
-    return ListView(
-      padding: const EdgeInsets.all(AppDimens.marginPage),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: StatCard(
-                label: 'DEFECTS TODAY',
-                value: '${stats.defectsToday}',
-                icon: Icons.report_problem_outlined,
-                accentColor: AppColors.defect,
-              ),
-            ),
-            const SizedBox(width: AppDimens.gutterCard),
-            Expanded(
-              child: StatCard(
-                label: 'TOP DEFECT',
-                value: stats.mostCommonDefectType ?? '—',
-                icon: Icons.warning_amber_outlined,
-                accentColor: AppColors.warning,
-              ),
-            ),
-          ],
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceContainerHigh,
+        elevation: 0,
+        // --- BACK BUTTON TO SCAN SCREEN ---
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: AppColors.onSurface,
+            size: 20,
+          ),
+          tooltip: 'Back to Scan',
+          onPressed: () => _handleBackToScan(context),
         ),
-        const SizedBox(height: AppDimens.paddingElement),
-        Text('REJECT RATE BY LINE', style: AppTextStyles.labelMd),
-        const SizedBox(height: AppDimens.stackGap),
-        RejectRateLeaderboard(rates: stats.lineRejectRates),
-      ],
+        title: Text(
+          'QUALITY CONTROL',
+          style: AppTextStyles.headlineLg.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.5,
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.settings_outlined,
+              color: AppColors.onSurface,
+            ),
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(AppDimens.radiusXl * 2),
+                  ),
+                ),
+                builder: (context) => const SettingsBottomSheet(),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Consumer<DashboardProvider>(
+        builder: (context, provider, _) {
+          if (provider.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.actionBlue),
+            );
+          }
+
+          if (provider.error != null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimens.marginPage),
+                child: Text(
+                  'Error loading dashboard: ${provider.error}',
+                  style: AppTextStyles.bodyMd.copyWith(color: AppColors.defect),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          final stats = provider.stats;
+
+          // Format percentage differential cleanly
+          final diff = stats.defectsAverageDiffPercent;
+          final diffPrefix = diff > 0 ? '+' : '';
+          final diffSubText = '$diffPrefix${diff.toStringAsFixed(0)}% from avg';
+          final diffTextColor = diff > 0
+              ? AppColors.defect
+              : (diff < 0 ? AppColors.pass : AppColors.onSurfaceVariant);
+
+          // Number formatting for total inspected count
+          final formattedTotalInspected = stats.totalInspected
+              .toString()
+              .replaceAllMapped(
+                RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+                (Match m) => '${m[1]},',
+              );
+
+          final hasMoreThanFourLines = stats.linePerformances.length > 4;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(AppDimens.marginPage),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Badge & Title
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.actionBlue,
+                        borderRadius: BorderRadius.circular(AppDimens.radiusXl),
+                      ),
+                      child: Text(
+                        'MANAGER VIEW',
+                        style: AppTextStyles.labelMd.copyWith(
+                          color: AppColors.onPrimary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimens.stackGap),
+                    Text(
+                      'Analytics Overview',
+                      style: AppTextStyles.headlineLg.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimens.marginPage),
+
+                // Timeframe Selector
+                TimeframeSegmentedControl(
+                  selected: provider.selectedTimeframe,
+                  onSelected: provider.setTimeframe,
+                ),
+                const SizedBox(height: AppDimens.marginPage),
+
+                // Metric 1: Defects Today
+                MetricCard(
+                  title: 'Defects Today',
+                  value: '${stats.defectsToday}',
+                  subText: diffSubText,
+                  subTextColor: diffTextColor,
+                  icon: Icons.error_outline,
+                  iconColor: AppColors.defect,
+                ),
+                const SizedBox(height: AppDimens.gutterCard),
+
+                // Metric 2: Total Inspected
+                MetricCard(
+                  title: 'Total Inspected',
+                  value: formattedTotalInspected,
+                  subText:
+                      '✓ ${stats.yieldPercentage.toStringAsFixed(1)}% yield',
+                  subTextColor: AppColors.actionBlue,
+                  icon: Icons.assignment_outlined,
+                  iconColor: AppColors.actionBlue,
+                ),
+                const SizedBox(height: AppDimens.gutterCard),
+
+                // Metric 3: Top Defect
+                MetricCard(
+                  title: 'Top Defect',
+                  value: stats.topDefectName ?? '—',
+                  subText:
+                      'Occurs in ${stats.topDefectOccurrencePercent.toStringAsFixed(0)}% of rejects',
+                  subTextColor: AppColors.onSurfaceVariant,
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: AppColors.onSurface,
+                ),
+                const SizedBox(height: AppDimens.gutterCard),
+
+                // Trend Graph
+                TrendLineGraph(defectTrends: stats.defectTrends),
+                const SizedBox(height: AppDimens.gutterCard),
+
+                // Line Performance List
+                CardContainer(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Line Performance', style: AppTextStyles.headlineMd),
+                      const SizedBox(height: AppDimens.gutterCard),
+                      ...provider.displayedLinePerformances.asMap().entries.map(
+                        (entry) {
+                          return LinePerformanceTile(
+                            rank: entry.key + 1,
+                            lineName: entry.value.lineName,
+                            subCategory: entry.value.subCategory,
+                            rejectionRate: entry.value.rejectionRate,
+                          );
+                        },
+                      ),
+                      if (hasMoreThanFourLines) ...[
+                        const SizedBox(height: AppDimens.gutterCard),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: AppColors.actionBlue,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppDimens.radiusLg,
+                                ),
+                              ),
+                            ),
+                            onPressed: provider.toggleShowAllRankings,
+                            child: Text(
+                              provider.showAllRankings
+                                  ? 'Hide Extra Rankings'
+                                  : 'View Full Rankings',
+                              style: AppTextStyles.bodyMd.copyWith(
+                                color: AppColors.actionBlue,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppDimens.gutterCard),
+
+                // Quality Index Banner
+                QualityIndexBanner(
+                  qualityIndex: stats.qualityIndex,
+                  onExport: provider.exportReport,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
+  }
+
+  /// Safely handles pop or explicit route navigation back to the Scan Screen
+  void _handleBackToScan(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      // Fallback if DashboardScreen was pushed as a root route
+      Navigator.of(context).pushReplacementNamed('/scan');
+    }
   }
 }

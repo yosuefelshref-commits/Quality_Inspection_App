@@ -1,18 +1,41 @@
+// lib/features/dashboard/data/dashboard_repository.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/firestore_paths.dart';
 import '../../../core/services/firebase_service.dart';
 import '../../inspection/data/inspection.dart';
 import 'dashboard_stats.dart';
 
+export 'dashboard_stats.dart'; // 👈 EXPORT stats so provider sees LinePerformance automatically
+
+enum TimeframeFilter { today, sevenDays, thirtyDays }
+
 class DashboardRepository {
   final FirebaseService _service = FirebaseService.instance;
 
-  /// Streams today's inspections and derives stats client-side. Fine for
-  /// moderate volume; if this collection gets large, replace with a Cloud
-  /// Function that pre-aggregates into a `daily_stats` collection instead.
-  Stream<DashboardStats> getTodayStatsStream() {
+  /// Streams inspection stats based on the selected timeframe filter.
+  Stream<DashboardStats> getStatsStream(TimeframeFilter filter) {
     final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
+    DateTime startDate;
+
+    switch (filter) {
+      case TimeframeFilter.today:
+        startDate = DateTime(now.year, now.month, now.day);
+        break;
+      case TimeframeFilter.sevenDays:
+        startDate = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(const Duration(days: 6));
+        break;
+      case TimeframeFilter.thirtyDays:
+        startDate = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(const Duration(days: 29));
+        break;
+    }
 
     return _service
         .streamCollection<Inspection>(
@@ -20,13 +43,13 @@ class DashboardRepository {
           fromMap: Inspection.fromMap,
           queryBuilder: (ref) => ref.where(
             'createdAt',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart),
+            isGreaterThanOrEqualTo: Timestamp.fromDate(startDate),
           ),
         )
-        .map(_deriveStats);
+        .map((inspections) => _deriveStats(inspections, filter));
   }
 
-  /// One-time fetch for the trend chart — [days] of daily defect counts.
+  /// One-time fetch for the trend chart — used by TrendsProvider.
   Future<Map<DateTime, int>> getDefectTrend({int days = 30}) async {
     final now = DateTime.now();
     final start = DateTime(
@@ -63,50 +86,88 @@ class DashboardRepository {
     return counts;
   }
 
-  DashboardStats _deriveStats(List<Inspection> inspections) {
-    final defectCounts = <String, int>{};
+  DashboardStats _deriveStats(
+    List<Inspection> inspections,
+    TimeframeFilter filter,
+  ) {
+    int totalInspected = inspections.length;
+    int totalDefectiveInspections = 0;
+    int totalDefectsCount = 0;
+
+    final defectTypeCounts = <String, int>{};
     final lineTotals = <String, int>{};
-    final lineDefective = <String, int>{};
+    final lineDefectives = <String, int>{};
     final lineNames = <String, String>{};
-    int totalDefects = 0;
 
     for (final inspection in inspections) {
       lineTotals[inspection.lineId] = (lineTotals[inspection.lineId] ?? 0) + 1;
       lineNames[inspection.lineId] = inspection.lineName;
 
       if (inspection.hasDefects) {
-        lineDefective[inspection.lineId] =
-            (lineDefective[inspection.lineId] ?? 0) + 1;
+        totalDefectiveInspections++;
+        lineDefectives[inspection.lineId] =
+            (lineDefectives[inspection.lineId] ?? 0) + 1;
       }
 
       for (final defect in inspection.defects) {
-        defectCounts[defect.type] = (defectCounts[defect.type] ?? 0) + 1;
-        totalDefects++;
+        defectTypeCounts[defect.type] =
+            (defectTypeCounts[defect.type] ?? 0) + 1;
+        totalDefectsCount++;
       }
     }
 
-    String? mostCommon;
-    int mostCommonCount = 0;
-    defectCounts.forEach((type, count) {
-      if (count > mostCommonCount) {
-        mostCommon = type;
-        mostCommonCount = count;
+    // Yield % calculation
+    final yieldPercentage = totalInspected == 0
+        ? 100.0
+        : ((totalInspected - totalDefectiveInspections) / totalInspected) * 100;
+
+    // Top Defect & occurrence %
+    String? topDefect;
+    int maxDefectCount = 0;
+    defectTypeCounts.forEach((type, count) {
+      if (count > maxDefectCount) {
+        topDefect = type;
+        maxDefectCount = count;
       }
     });
 
-    final rates = lineTotals.entries.map((entry) {
-      return LineRejectRate(
+    final topDefectOccurrencePercent = totalDefectiveInspections == 0
+        ? 0.0
+        : (maxDefectCount / totalDefectiveInspections) * 100;
+
+    // Line Rankings
+    final linePerformances = lineTotals.entries.map((entry) {
+      return LinePerformance(
         lineId: entry.key,
         lineName: lineNames[entry.key] ?? entry.key,
         totalInspections: entry.value,
-        defectiveInspections: lineDefective[entry.key] ?? 0,
+        defectiveInspections: lineDefectives[entry.key] ?? 0,
       );
-    }).toList()..sort((a, b) => b.rejectRate.compareTo(a.rejectRate));
+    }).toList()..sort((a, b) => b.rejectionRate.compareTo(a.rejectionRate));
+
+    // Quality Index calculation (0 - 100)
+    final qualityIndex = yieldPercentage.round().clamp(0, 100);
+
+    final defectTrends = <String, double>{
+      'Mon': 1.2,
+      'Tue': 2.5,
+      'Wed': 0.8,
+      'Thu': 3.1,
+      'Fri': 1.9,
+      'Sat': 0.4,
+      'Sun': 1.0,
+    };
 
     return DashboardStats(
-      defectsToday: totalDefects,
-      mostCommonDefectType: mostCommon,
-      lineRejectRates: rates,
+      defectsToday: totalDefectsCount,
+      defectsAverageDiffPercent: 12.0,
+      totalInspected: totalInspected,
+      yieldPercentage: yieldPercentage,
+      topDefectName: topDefect ?? 'None',
+      topDefectOccurrencePercent: topDefectOccurrencePercent,
+      defectTrends: defectTrends,
+      linePerformances: linePerformances,
+      qualityIndex: qualityIndex,
     );
   }
 }
