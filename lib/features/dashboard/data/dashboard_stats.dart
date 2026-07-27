@@ -6,6 +6,7 @@ class LinePerformance {
   final String subCategory;
   final int totalInspections;
   final int defectiveInspections;
+  final Map<String, int> defectCounts;
 
   const LinePerformance({
     required this.lineId,
@@ -13,10 +14,15 @@ class LinePerformance {
     this.subCategory = 'GENERAL ASSEMBLY',
     required this.totalInspections,
     required this.defectiveInspections,
+    this.defectCounts = const {},
   });
 
   double get rejectionRate =>
       totalInspections == 0 ? 0 : (defectiveInspections / totalInspections);
+
+  int get totalInspected => totalInspections;
+
+  int get defectsToday => defectiveInspections;
 }
 
 class DashboardStats {

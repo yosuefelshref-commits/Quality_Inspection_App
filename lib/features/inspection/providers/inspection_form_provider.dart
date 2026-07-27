@@ -9,18 +9,6 @@ import '../data/defect.dart';
 import '../data/inspection.dart';
 import '../data/inspection_repository.dart';
 
-/// Owns the state of a single in-progress inspection, from the scan/select
-/// screen through submit. Created once (when ScanScreen is entered) and
-/// carried forward to InspectionFormScreen via ChangeNotifierProvider.value
-/// — same instance, never recreated mid-flow.
-///
-/// Unlike the Day 2 version, [line] is no longer required at construction —
-/// line selection now happens on the same screen as scanning, so it starts
-/// null and is set via [setLine] once the inspector picks one (or a default
-/// is applied). productCode/productName/batchReference are backed by
-/// TextEditingControllers rather than plain fields, so the same value can
-/// come from either a camera scan (setScannedCode) or manual typing,
-/// without two separate sources of truth.
 class InspectionFormProvider extends ChangeNotifier {
   final InspectionRepository _repository = InspectionRepository();
   final ImageUploadService _uploadService = ImageUploadService.instance;
@@ -32,8 +20,7 @@ class InspectionFormProvider extends ChangeNotifier {
       TextEditingController();
   final TextEditingController notesController = TextEditingController();
 
-  /// Generated once, up front, so photos can be uploaded to a stable
-  /// Storage folder before the inspection document exists at all.
+  /// Pre-generated ID for stable Firebase Storage path referencing
   final String draftId = FirebaseService.instance.generateId(
     FirestorePaths.inspections,
   );
@@ -43,16 +30,16 @@ class InspectionFormProvider extends ChangeNotifier {
   final List<String> _photoUrls = [];
   final List<String> _uploadingPaths = [];
   bool _isSaving = false;
+  bool _hasSubmittedSuccessfully = false;
   String? _saveError;
 
   InspectionFormProvider() {
-    // Any of the three manual fields changing (including a programmatic
-    // update from setScannedCode) should re-evaluate hasProductCode and
-    // rebuild the "Detected" preview — just forward to notifyListeners.
     productCodeController.addListener(notifyListeners);
     productNameController.addListener(notifyListeners);
     batchReferenceController.addListener(notifyListeners);
   }
+
+  // --- Getters ---
 
   ProductionLine? get line => _line;
   String get productCode => productCodeController.text.trim();
@@ -66,7 +53,7 @@ class InspectionFormProvider extends ChangeNotifier {
   bool get isSaving => _isSaving;
   String? get saveError => _saveError;
 
-  // --- Line + scan ---
+  // --- Line & Scan Setters ---
 
   void setLine(ProductionLine line) {
     _line = line;
@@ -74,17 +61,30 @@ class InspectionFormProvider extends ChangeNotifier {
   }
 
   void setScannedCode(String code) {
-    productCodeController.text = code; // listener above handles notifyListeners
+    productCodeController.text = code;
   }
 
-  // --- Defects ---
+  // --- Defects & Severities ---
 
+  /// Toggles defect presence. Defaults to major severity when newly added.
   void toggleDefectType(String type) {
     final existingIndex = _defects.indexWhere((d) => d.type == type);
     if (existingIndex >= 0) {
       _defects.removeAt(existingIndex);
     } else {
       _defects.add(Defect(type: type, severity: DefectSeverity.major));
+    }
+    notifyListeners();
+  }
+
+  /// Updates severity for a defect type. If the type isn't selected yet,
+  /// it will add it automatically with the selected severity.
+  void setDefectSeverity(String type, DefectSeverity severity) {
+    final index = _defects.indexWhere((d) => d.type == type);
+    if (index >= 0) {
+      _defects[index] = Defect(type: type, severity: severity);
+    } else {
+      _defects.add(Defect(type: type, severity: severity));
     }
     notifyListeners();
   }
@@ -119,7 +119,7 @@ class InspectionFormProvider extends ChangeNotifier {
   void removePhoto(String url) {
     _photoUrls.remove(url);
     notifyListeners();
-    _uploadService.deletePhoto(url); // fire-and-forget cleanup
+    _uploadService.deletePhoto(url);
   }
 
   // --- Submit ---
@@ -159,9 +159,13 @@ class InspectionFormProvider extends ChangeNotifier {
         photoUrls: _photoUrls,
         notes: notesController.text.trim(),
         createdAt:
-            DateTime.now(), // unused on write — server sets the real value
+            DateTime.now(), // Server overwrites with FieldValue.serverTimestamp()
       );
+
       await _repository.submitInspection(draftId, inspection);
+      _hasSubmittedSuccessfully = true;
+      _isSaving = false;
+      notifyListeners();
       return true;
     } catch (e) {
       _isSaving = false;
@@ -173,6 +177,13 @@ class InspectionFormProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    // If provider is destroyed before successful submit, clean up orphaned storage photos
+    if (!_hasSubmittedSuccessfully && _photoUrls.isNotEmpty) {
+      for (final url in _photoUrls) {
+        _uploadService.deletePhoto(url);
+      }
+    }
+
     productCodeController.dispose();
     productNameController.dispose();
     batchReferenceController.dispose();

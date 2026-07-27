@@ -1,3 +1,5 @@
+// lib/features/inspection/data/defect.dart
+
 enum DefectSeverity { minor, major, critical }
 
 class Defect {
@@ -7,10 +9,12 @@ class Defect {
   const Defect({required this.type, required this.severity});
 
   factory Defect.fromMap(Map<String, dynamic> map) {
+    final severityString = (map['severity'] ?? '').toString().toLowerCase();
+
     return Defect(
       type: map['type'] ?? '',
       severity: DefectSeverity.values.firstWhere(
-        (s) => s.name == map['severity'],
+        (s) => s.name.toLowerCase() == severityString,
         orElse: () => DefectSeverity.minor,
       ),
     );
@@ -19,15 +23,12 @@ class Defect {
   Map<String, dynamic> toMap() => {'type': type, 'severity': severity.name};
 }
 
-/// Fixed list for Day 3. If this needs to be configurable per-line later,
-/// move it into Firestore and load it through a repository instead.
+/// Global list of supported defect types
 const List<String> kDefectTypes = [
   'Scratch',
   'Dent',
   'Discoloration',
   'Missing Component',
   'Misalignment',
-  'Contamination',
   'Crack',
-  'Other',
 ];

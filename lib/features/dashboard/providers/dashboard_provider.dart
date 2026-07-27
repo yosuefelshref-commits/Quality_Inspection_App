@@ -7,10 +7,13 @@ class DashboardProvider extends ChangeNotifier {
   final DashboardRepository _repository = DashboardRepository();
 
   DashboardStats _stats = DashboardStats.empty;
-  TimeframeFilter _selectedTimeframe = .today;
+  TimeframeFilter _selectedTimeframe = TimeframeFilter.today;
   bool _isLoading = true;
   bool _showAllRankings = false;
   String? _error;
+
+  int _currentTabIndex = 1; // Default to 'Inspections' tab
+  // int _unseenAlertsCount = 3; // Demo counter for unseen alerts badge
 
   StreamSubscription<DashboardStats>? _subscription;
 
@@ -19,6 +22,8 @@ class DashboardProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get showAllRankings => _showAllRankings;
   String? get error => _error;
+  int get currentTabIndex => _currentTabIndex;
+  // int get unseenAlertsCount => _unseenAlertsCount;
 
   List<LinePerformance> get displayedLinePerformances {
     if (_showAllRankings || _stats.linePerformances.length <= 4) {
@@ -29,6 +34,15 @@ class DashboardProvider extends ChangeNotifier {
 
   DashboardProvider() {
     _listenToStats();
+  }
+
+  void setTabIndex(int index) {
+    _currentTabIndex = index;
+    if (index == 2) {
+      // Clear badge count when Alerts tab is opened
+      // _unseenAlertsCount = 0;
+    }
+    notifyListeners();
   }
 
   void setTimeframe(TimeframeFilter timeframe) {
