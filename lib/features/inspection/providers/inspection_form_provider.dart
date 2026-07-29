@@ -6,6 +6,7 @@ import '../../../core/constants/firestore_paths.dart';
 import '../../../core/services/firebase_service.dart';
 import '../../../core/services/image_upload_service.dart';
 import '../../production_lines/data/production_line.dart';
+import '../../production_lines/providers/production_line_provider.dart';
 import '../data/defect.dart';
 import '../data/inspection.dart';
 import '../data/inspection_repository.dart';
@@ -54,7 +55,7 @@ class InspectionFormProvider extends ChangeNotifier {
   bool get isSaving => _isSaving;
   String? get saveError => _saveError;
 
-  // --- Line & Scan Setters ---
+  // --- Line & Scan Handlers ---
 
   void setLine(ProductionLine line) {
     _line = line;
@@ -63,6 +64,27 @@ class InspectionFormProvider extends ChangeNotifier {
 
   void setScannedCode(String code) {
     productCodeController.text = code;
+  }
+
+  /// Evaluates and assigns default line fallback if none is currently selected
+  void initDefaultLine(ProductionLineProvider linesProvider) {
+    if (_line != null) return;
+
+    final fallback =
+        linesProvider.selectedLine ??
+        (linesProvider.lines.isNotEmpty ? linesProvider.lines.first : null);
+
+    if (fallback != null) {
+      setLine(fallback);
+      linesProvider.selectLine(fallback);
+    }
+  }
+
+  /// Validates and applies scanned barcode/QR input
+  void handleScannedCode(String? code) {
+    if (code != null && code.isNotEmpty) {
+      setScannedCode(code);
+    }
   }
 
   // --- Defects & Severities ---

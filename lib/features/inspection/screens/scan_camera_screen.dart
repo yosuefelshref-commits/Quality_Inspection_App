@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../widgets/barcode_scanner_view.dart';
+import '../widgets/scan_camera_widgets/barcode_scanner_view.dart';
 
 class ScanCameraScreen extends StatefulWidget {
   const ScanCameraScreen({super.key});

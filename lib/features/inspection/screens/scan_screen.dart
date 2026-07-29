@@ -5,13 +5,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../production_lines/providers/production_line_provider.dart';
 import '../providers/inspection_form_provider.dart';
-import '../widgets/active_line_card.dart';
 
-import '../widgets/account_menu_sheet.dart';
-import '../widgets/detected_product_preview.dart';
-import '../widgets/line_picker_sheet.dart';
-import '../widgets/manual_entry_section.dart';
-import '../widgets/scan_header.dart';
+import '../widgets/inspection_form_widgets/account_menu_sheet.dart';
+import '../widgets/scan_screen_widgets/active_line_card.dart';
+import '../widgets/scan_screen_widgets/detected_product_preview.dart';
+import '../widgets/scan_screen_widgets/line_picker_sheet.dart';
+import '../widgets/scan_screen_widgets/manual_entry_section.dart';
+import '../widgets/scan_screen_widgets/scan_bottom_bar.dart';
+import '../widgets/scan_screen_widgets/scan_header.dart';
 import 'inspection_form_screen.dart';
 import 'scan_camera_screen.dart';
 
@@ -38,22 +39,12 @@ class _ScanBodyState extends State<_ScanBody> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _applyDefaultLine());
-  }
-
-  void _applyDefaultLine() {
-    if (!mounted) return;
-    final form = context.read<InspectionFormProvider>();
-    if (form.line != null) return;
-
-    final linesProvider = context.read<ProductionLineProvider>();
-    final fallback =
-        linesProvider.selectedLine ??
-        (linesProvider.lines.isNotEmpty ? linesProvider.lines.first : null);
-    if (fallback != null) {
-      form.setLine(fallback);
-      linesProvider.selectLine(fallback);
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<InspectionFormProvider>().initDefaultLine(
+        context.read<ProductionLineProvider>(),
+      );
+    });
   }
 
   Future<void> _openCameraScanner(InspectionFormProvider form) async {
@@ -61,13 +52,10 @@ class _ScanBodyState extends State<_ScanBody> {
       context,
       MaterialPageRoute(builder: (_) => const ScanCameraScreen()),
     );
-
-    if (scannedCode != null && scannedCode.isNotEmpty) {
-      form.setScannedCode(scannedCode);
-    }
+    form.handleScannedCode(scannedCode);
   }
 
-  void _proceed(BuildContext context, InspectionFormProvider form) {
+  void _navigateToInspectionForm(InspectionFormProvider form) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -111,50 +99,10 @@ class _ScanBodyState extends State<_ScanBody> {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.all(AppDimens.marginPage),
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            border: Border(top: BorderSide(color: AppColors.cardBorder)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: AppDimens.buttonHeight,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openCameraScanner(form),
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Scan Code'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppDimens.gutterCard),
-              Expanded(
-                child: SizedBox(
-                  height: AppDimens.buttonHeight,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                    ),
-                    onPressed: (form.line != null && form.hasProductCode)
-                        ? () => _proceed(context, form)
-                        : null,
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Proceed'),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      bottomNavigationBar: ScanBottomBar(
+        form: form,
+        onScanPressed: () => _openCameraScanner(form),
+        onProceedPressed: () => _navigateToInspectionForm(form),
       ),
     );
   }
