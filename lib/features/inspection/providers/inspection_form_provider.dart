@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/firestore_paths.dart';
@@ -149,6 +150,9 @@ class InspectionFormProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Get logged in user from Firebase Auth
+      final currentUser = FirebaseAuth.instance.currentUser;
+
       final inspection = Inspection(
         productCode: productCode,
         productName: productName,
@@ -159,7 +163,9 @@ class InspectionFormProvider extends ChangeNotifier {
         photoUrls: _photoUrls,
         notes: notesController.text.trim(),
         createdAt:
-            DateTime.now(), // Server overwrites with FieldValue.serverTimestamp()
+            DateTime.now(), // Overwritten by FieldValue.serverTimestamp() in Repository
+        inspectorId: currentUser?.uid ?? '',
+        inspectorEmail: currentUser?.email ?? '',
       );
 
       await _repository.submitInspection(draftId, inspection);
@@ -177,7 +183,7 @@ class InspectionFormProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    // If provider is destroyed before successful submit, clean up orphaned storage photos
+    // Clean up orphaned photos if the user navigates back without submitting
     if (!_hasSubmittedSuccessfully && _photoUrls.isNotEmpty) {
       for (final url in _photoUrls) {
         _uploadService.deletePhoto(url);

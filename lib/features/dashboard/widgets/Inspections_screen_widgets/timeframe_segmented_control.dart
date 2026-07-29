@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:quality_inspection_app/features/dashboard/data/dashboard_repository.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimens.dart';
-import '../../../../core/theme/app_text_styles.dart';
+import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_dimens.dart';
+import '../../../../../core/theme/app_text_styles.dart';
 
 class TimeframeSegmentedControl extends StatelessWidget {
   final TimeframeFilter selected;

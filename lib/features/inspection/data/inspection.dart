@@ -1,3 +1,5 @@
+// lib/features/inspection/data/inspection.dart
+
 import 'defect.dart';
 
 class Inspection {
@@ -12,6 +14,10 @@ class Inspection {
   final String notes;
   final DateTime createdAt;
 
+  // Linked Inspector Fields
+  final String inspectorId;
+  final String inspectorEmail;
+
   const Inspection({
     this.id,
     required this.productCode,
@@ -23,14 +29,14 @@ class Inspection {
     this.photoUrls = const [],
     this.notes = '',
     required this.createdAt,
+    this.inspectorId = '',
+    this.inspectorEmail = '',
   });
 
   bool get hasDefects => defects.isNotEmpty;
 
   factory Inspection.fromMap(Map<String, dynamic> map, String id) {
     final rawCreatedAt = map['createdAt'];
-    // Firestore hands back a Timestamp; call toDate() via dynamic dispatch
-    // so this model doesn't need to import cloud_firestore directly.
     final createdAt = rawCreatedAt == null
         ? DateTime.now()
         : (rawCreatedAt as dynamic).toDate() as DateTime;
@@ -48,12 +54,11 @@ class Inspection {
       photoUrls: List<String>.from(map['photoUrls'] ?? []),
       notes: map['notes'] ?? '',
       createdAt: createdAt,
+      inspectorId: map['inspectorId'] ?? '',
+      inspectorEmail: map['inspectorEmail'] ?? '',
     );
   }
 
-  /// Does NOT include createdAt — the repository sets that via
-  /// FieldValue.serverTimestamp() so it's accurate regardless of the
-  /// device's clock, and so this model stays Firestore-agnostic.
   Map<String, dynamic> toMap() {
     return {
       'productCode': productCode,
@@ -64,6 +69,8 @@ class Inspection {
       'defects': defects.map((d) => d.toMap()).toList(),
       'photoUrls': photoUrls,
       'notes': notes,
+      'inspectorId': inspectorId,
+      'inspectorEmail': inspectorEmail,
     };
   }
 }

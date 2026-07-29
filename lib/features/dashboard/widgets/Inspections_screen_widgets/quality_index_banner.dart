@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimens.dart';
-import '../../../../core/theme/app_text_styles.dart';
+import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_dimens.dart';
+import '../../../../../core/theme/app_text_styles.dart';
 
 class QualityIndexBanner extends StatelessWidget {
   final int qualityIndex;
@@ -25,37 +25,37 @@ class QualityIndexBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Facility Quality Index',
+            'Export Quality Analytics Report',
             style: AppTextStyles.headlineMd.copyWith(
               color: AppColors.onPrimary,
             ),
           ),
-          const SizedBox(height: AppDimens.stackGap),
-          Text(
-            'Overall production quality is within optimal thresholds ($qualityIndex/100). No immediate interventions required on Shift A.',
-            style: AppTextStyles.bodyMd.copyWith(
-              color: AppColors.onPrimaryContainer,
-            ),
-          ),
+          // const SizedBox(height: AppDimens.stackGap),
+          // Text(
+          //   'Overall production quality is within optimal thresholds ($qualityIndex/100). No immediate interventions required on Shift A.',
+          //   style: AppTextStyles.bodyMd.copyWith(
+          //     color: AppColors.onPrimaryContainer,
+          //   ),
+          // ),
           const SizedBox(height: AppDimens.marginPage),
           Row(
             children: [
-              Container(
-                width: 80,
-                height: 70,
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.actionBlue, width: 3),
-                  borderRadius: BorderRadius.circular(AppDimens.radiusXl),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '$qualityIndex',
-                  style: AppTextStyles.headlineLg.copyWith(
-                    color: AppColors.onPrimary,
-                    fontSize: 28,
-                  ),
-                ),
-              ),
+              // Container(
+              //   width: 80,
+              //   height: 70,
+              //   decoration: BoxDecoration(
+              //     border: Border.all(color: AppColors.actionBlue, width: 3),
+              //     borderRadius: BorderRadius.circular(AppDimens.radiusXl),
+              //   ),
+              //   alignment: Alignment.center,
+              //   child: Text(
+              //     '$qualityIndex',
+              //     style: AppTextStyles.headlineLg.copyWith(
+              //       color: AppColors.onPrimary,
+              //       fontSize: 28,
+              //     ),
+              //   ),
+              // ),
               const SizedBox(width: AppDimens.marginPage),
               Expanded(
                 child: SizedBox(

@@ -2,9 +2,11 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../inspection/data/defect.dart';
 import '../../inspection/data/inspection.dart';
 
 class HistoryTabScreen extends StatefulWidget {
@@ -31,10 +33,8 @@ class _HistoryTabScreenState extends State<HistoryTabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormatted =
-        "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
+    final dateFormatted = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-    // Calculate start and end range for the chosen date query
     final startOfDay = DateTime(
       _selectedDate.year,
       _selectedDate.month,
@@ -55,7 +55,7 @@ class _HistoryTabScreenState extends State<HistoryTabScreen> {
                 color: AppColors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(AppDimens.radiusLg),
                 border: Border.all(
-                  color: AppColors.actionBlue.withOpacity(0.3),
+                  color: AppColors.actionBlue.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -84,12 +84,17 @@ class _HistoryTabScreenState extends State<HistoryTabScreen> {
 
           // Real-time Firestore List Stream
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
+            child: StreamBuilder<QuerySnapshot<Inspection>>(
               stream: FirebaseFirestore.instance
                   .collection('inspections')
                   .where('createdAt', isGreaterThanOrEqualTo: startOfDay)
                   .where('createdAt', isLessThan: endOfDay)
                   .orderBy('createdAt', descending: true)
+                  .withConverter<Inspection>(
+                    fromFirestore: (snapshot, _) =>
+                        Inspection.fromMap(snapshot.data()!, snapshot.id),
+                    toFirestore: (inspection, _) => inspection.toMap(),
+                  )
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -114,95 +119,157 @@ class _HistoryTabScreenState extends State<HistoryTabScreen> {
                   );
                 }
 
-                final inspections = docs
-                    .map(
-                      (doc) => Inspection.fromMap(
-                        doc.data() as Map<String, dynamic>,
-                        doc.id,
-                      ),
-                    )
-                    .toList();
-
                 return ListView.separated(
-                  itemCount: inspections.length,
+                  itemCount: docs.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final item = inspections[index];
-                    final timeFormatted =
-                        "${item.createdAt.hour.toString().padLeft(2, '0')}:${item.createdAt.minute.toString().padLeft(2, '0')}";
-
-                    return Card(
-                      color: AppColors.surfaceContainerHigh,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${item.productName} (${item.productCode})',
-                                  style: AppTextStyles.headlineMd.copyWith(
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                Text(
-                                  timeFormatted,
-                                  style: AppTextStyles.bodyMd.copyWith(
-                                    color: AppColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Batch Ref: ${item.batchReference}',
-                              style: AppTextStyles.bodyMd,
-                            ),
-                            Text(
-                              'Line: ${item.lineName}',
-                              style: AppTextStyles.bodyMd,
-                            ),
-                            if (item.notes.isNotEmpty)
-                              Text(
-                                'Notes: ${item.notes}',
-                                style: AppTextStyles.bodyMd,
-                              ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Text(
-                                  'Status: ',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  item.hasDefects
-                                      ? 'DEFECT DETECTED (${item.defects.length})'
-                                      : 'PASSED',
-                                  style: TextStyle(
-                                    color: item.hasDefects
-                                        ? AppColors.defect
-                                        : AppColors.pass,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
+                    final inspection = docs[index].data();
+                    return InspectionCard(item: inspection);
                   },
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Extracted Card Widget for improved rebuild performance
+class InspectionCard extends StatelessWidget {
+  final Inspection item;
+
+  const InspectionCard({super.key, required this.item});
+
+  Color _getSeverityColor(DefectSeverity severity) {
+    switch (severity) {
+      case DefectSeverity.minor:
+        return Colors.orange;
+      case DefectSeverity.major:
+        return Colors.deepOrange;
+      case DefectSeverity.critical:
+        return Colors.red;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final timeFormatted = DateFormat('HH:mm').format(item.createdAt);
+
+    return Card(
+      color: AppColors.surfaceContainerHigh,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Row: Product Info & Time
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${item.productName} (${item.productCode})',
+                    style: AppTextStyles.headlineMd.copyWith(fontSize: 15),
+                  ),
+                ),
+                Text(
+                  timeFormatted,
+                  style: AppTextStyles.bodyMd.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Batch Ref: ${item.batchReference}',
+              style: AppTextStyles.bodyMd,
+            ),
+            Text('Line: ${item.lineName}', style: AppTextStyles.bodyMd),
+
+            // Inspector Badge
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_outline,
+                  size: 16,
+                  color: AppColors.actionBlue,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Inspector: ${item.inspectorEmail.isNotEmpty ? item.inspectorEmail : "Unknown"}',
+                  style: AppTextStyles.bodyMd.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+
+            if (item.notes.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Notes: ${item.notes}', style: AppTextStyles.bodyMd),
+            ],
+            const SizedBox(height: 8),
+
+            // Overall Status & Detailed Defect Chips
+            Row(
+              children: [
+                const Text(
+                  'Status: ',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  item.hasDefects
+                      ? 'DEFECT DETECTED (${item.defects.length})'
+                      : 'PASSED',
+                  style: TextStyle(
+                    color: item.hasDefects ? AppColors.defect : AppColors.pass,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+
+            // Render defect chips with severity tags
+            if (item.hasDefects) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6.0,
+                runSpacing: 6.0,
+                children: item.defects.map((defect) {
+                  final color = _getSeverityColor(defect.severity);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: color, width: 1),
+                    ),
+                    child: Text(
+                      '${defect.type} (${defect.severity.name.toUpperCase()})',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
