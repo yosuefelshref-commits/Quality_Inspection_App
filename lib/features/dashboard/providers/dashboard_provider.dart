@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../data/dashboard_repository.dart';
+import '../services/dashboard_pdf_export_service.dart';
 
 class DashboardProvider extends ChangeNotifier {
   final DashboardRepository _repository = DashboardRepository();
@@ -56,8 +57,18 @@ class DashboardProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void exportReport() {
-    debugPrint('Exporting Quality Analytics Report...');
+  Future<void> exportReport() async {
+    if (_isLoading) return;
+
+    try {
+      debugPrint('Exporting Quality Analytics Report...');
+      await DashboardPdfExportService.exportAnalyticsReport(
+        stats: _stats,
+        timeframe: _selectedTimeframe,
+      );
+    } catch (e) {
+      debugPrint('Error exporting PDF report: $e');
+    }
   }
 
   void _listenToStats() {
