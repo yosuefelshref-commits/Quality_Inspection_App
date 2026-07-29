@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 class PhotoCaptureGrid extends StatelessWidget {
   final List<String> photoUrls;
@@ -75,13 +76,13 @@ class _PhotoTile extends StatelessWidget {
           image,
           if (uploading)
             const ColoredBox(
-              color: Color(0x66000000),
+              color: AppColors.overlayShadow,
               child: Center(
                 child: SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
-                    color: Colors.white,
+                    color: AppColors.onPrimary,
                     strokeWidth: 2,
                   ),
                 ),
@@ -89,14 +90,18 @@ class _PhotoTile extends StatelessWidget {
             ),
           if (onRemove != null)
             Positioned(
-              top: 2,
-              right: 2,
+              top: 4,
+              right: 4,
               child: GestureDetector(
                 onTap: onRemove,
                 child: const CircleAvatar(
-                  radius: 11,
-                  backgroundColor: Colors.black54,
-                  child: Icon(Icons.close, size: 14, color: Colors.white),
+                  radius: 10,
+                  backgroundColor: AppColors.primaryContainer,
+                  child: Icon(
+                    Icons.close,
+                    size: 12,
+                    color: AppColors.onPrimary,
+                  ),
                 ),
               ),
             ),
@@ -117,11 +122,27 @@ class _AddPhotoTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppDimens.radiusDefault),
       child: Container(
         decoration: BoxDecoration(
-          border: Border.all(color: AppColors.cardBorder),
+          color: AppColors.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(AppDimens.radiusDefault),
+          border: Border.all(color: AppColors.outlineVariant),
         ),
-        child: const Center(
-          child: Icon(Icons.add_a_photo_outlined, color: AppColors.actionBlue),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.add_a_photo_outlined,
+              color: AppColors.actionBlue,
+              size: 28,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'ADD PHOTO',
+              style: AppTextStyles.labelMd.copyWith(
+                fontSize: 10,
+                color: AppColors.outline,
+              ),
+            ),
+          ],
         ),
       ),
     );

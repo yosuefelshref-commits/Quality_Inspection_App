@@ -7,28 +7,29 @@ class LinePerformanceTile extends StatelessWidget {
   final int rank;
   final String lineName;
   final String subCategory;
-  final double rejectionRate;
+  final int inspectionCount;
 
   const LinePerformanceTile({
     super.key,
     required this.rank,
     required this.lineName,
     required this.subCategory,
-    required this.rejectionRate,
+    required this.inspectionCount,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isHighRejection = rejectionRate >= 0.03;
-    final rateFormatted = '${(rejectionRate * 100).toStringAsFixed(1)}%';
+    // Format the inspection count with comma separators (e.g. 1,250)
+    final formattedCount = inspectionCount.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (Match m) => '${m[1]},',
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimens.stackGap),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isHighRejection
-            ? AppColors.defectContainer
-            : AppColors.surfaceContainerLow,
+        color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppDimens.radiusLg),
       ),
       child: Row(
@@ -63,16 +64,14 @@ class LinePerformanceTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                rateFormatted,
+                formattedCount,
                 style: AppTextStyles.bodyLg.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: isHighRejection
-                      ? AppColors.defect
-                      : AppColors.onSurface,
+                  color: AppColors.onSurface,
                 ),
               ),
               Text(
-                'REJECTION',
+                'INSPECTIONS',
                 style: AppTextStyles.labelMd.copyWith(fontSize: 9),
               ),
             ],

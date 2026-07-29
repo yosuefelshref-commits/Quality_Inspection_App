@@ -1,5 +1,7 @@
 // lib/features/dashboard/presentation/widgets/settings_bottom_sheet.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:quality_inspection_app/features/auth/providers/auth_provider.dart';
 
 class SettingsBottomSheet extends StatefulWidget {
   const SettingsBottomSheet({super.key});
@@ -119,7 +121,8 @@ class _SettingsBottomSheetState extends State<SettingsBottomSheet> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               onPressed: () {
-                Navigator.of(context).pop();
+                // Navigator.pop(context);
+                context.read<AuthProvider>().signOut();
               },
             ),
           ),
